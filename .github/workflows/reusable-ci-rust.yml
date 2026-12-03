@@ -1,0 +1,35 @@
+name: reusable-ci-rust
+
+on:
+  workflow_call:
+    inputs:
+      toolchain:
+        description: "Rust toolchain channel"
+        required: false
+        type: string
+        default: stable
+      components:
+        description: "Comma-separated rustup components"
+        required: false
+        type: string
+        default: rustfmt,clippy
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Schyr/actions/setup-rust@main
+        with:
+          toolchain: ${{ inputs.toolchain }}
+          components: ${{ inputs.components }}
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo test
+        run: cargo test --workspace

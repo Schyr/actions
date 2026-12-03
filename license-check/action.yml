@@ -1,0 +1,44 @@
+name: "License check"
+description: "Check that expected license files exist and, for Rust workspaces, that Cargo.toml declares a license."
+
+inputs:
+  licenses:
+    description: "Comma-separated license files that must exist at the repo root"
+    required: false
+    default: "LICENSE-MIT,LICENSE-APACHE"
+  check-cargo:
+    description: "If true and Cargo.toml exists, require a license field"
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Check license files
+      shell: bash
+      env:
+        LICENSES: ${{ inputs.licenses }}
+        CHECK_CARGO: ${{ inputs.check-cargo }}
+      run: |
+        set -euo pipefail
+        missing=0
+        IFS=',' read -ra list <<< "$LICENSES"
+        for f in "${list[@]}"; do
+          f=$(printf '%s' "$f" | xargs)
+          if [ ! -s "$f" ]; then
+            echo "::error::Missing or empty license file: $f"
+            missing=1
+          fi
+        done
+        if [ "$missing" -ne 0 ]; then
+          echo "Add the missing license file(s) in the repo root."
+          exit 1
+        fi
+        echo "License files present: $LICENSES"
+        if [ "$CHECK_CARGO" = "true" ] && [ -f Cargo.toml ]; then
+          if ! grep -qE '^license\s*=|^\s*license\.workspace' Cargo.toml; then
+            echo "::error::Cargo.toml must declare a license field (workspace license or per-crate license)."
+            exit 1
+          fi
+          echo "Cargo.toml declares a license."
+        fi

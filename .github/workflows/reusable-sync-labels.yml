@@ -1,0 +1,15 @@
+name: reusable-sync-labels
+
+on:
+  workflow_call:
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    name: labels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Schyr/actions/sync-labels@main

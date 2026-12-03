@@ -1,0 +1,21 @@
+name: self-check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  license:
+    name: license
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Schyr/actions/license-check@main
+        with:
+          licenses: LICENSE-MIT,LICENSE-APACHE
+          check-cargo: "false"

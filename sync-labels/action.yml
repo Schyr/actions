@@ -1,0 +1,67 @@
+name: "Sync labels"
+description: "Create any missing standard Schyr labels in the caller repository. Never deletes labels."
+
+inputs:
+  github-token:
+    description: "Token with issues:write on the caller repo"
+    required: false
+    default: "${{ github.token }}"
+  labels-file:
+    description: "Path to labels.yml (defaults to the one bundled with this action)"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Sync labels
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        LABELS_FILE: ${{ inputs.labels-file }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        file="${LABELS_FILE:-$ACTION_PATH/../labels.yml}"
+        if [ ! -f "$file" ]; then
+          echo "::error::labels.yml not found at $file"
+          exit 1
+        fi
+        python3 - "$file" <<'PY'
+        import subprocess, sys, pathlib, re
+
+        text = pathlib.Path(sys.argv[1]).read_text()
+        # minimal parse: - name: X / color: Y / description: Z blocks
+        entries = []
+        cur = {}
+        for line in text.splitlines():
+            line = line.rstrip()
+            if line.startswith("- name:"):
+                if cur:
+                    entries.append(cur)
+                cur = {"name": line.split(":", 1)[1].strip().strip('"')}
+            elif line.strip().startswith("color:") and cur:
+                cur["color"] = line.split(":", 1)[1].strip().strip('"')
+            elif line.strip().startswith("description:") and cur:
+                cur["description"] = line.split(":", 1)[1].strip().strip('"')
+        if cur:
+            entries.append(cur)
+
+        out = subprocess.run(
+            ["gh", "label", "list", "--limit", "200", "--json", "name"],
+            capture_output=True, text=True, check=True,
+        )
+        import json
+        existing = {x["name"] for x in json.loads(out.stdout)}
+        for e in entries:
+            if e["name"] in existing:
+                continue
+            subprocess.run(
+                ["gh", "label", "create", e["name"],
+                 "--color", e.get("color", "ededed"),
+                 "--description", e.get("description", "")],
+                check=True,
+            )
+            print(f"created label: {e['name']}")
+        print(f"labels synced: {len(entries)} standard labels")
+        PY

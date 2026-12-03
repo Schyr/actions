@@ -1,0 +1,29 @@
+name: reusable-license
+
+on:
+  workflow_call:
+    inputs:
+      licenses:
+        description: "Comma-separated license files required at the repo root"
+        required: false
+        type: string
+        default: "LICENSE-MIT,LICENSE-APACHE"
+      check-cargo:
+        description: "If true and Cargo.toml exists, require a license field"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  license:
+    name: license
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Schyr/actions/license-check@main
+        with:
+          licenses: ${{ inputs.licenses }}
+          check-cargo: ${{ inputs.check-cargo }}

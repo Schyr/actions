@@ -1,0 +1,21 @@
+name: "Setup Rust"
+description: "Install a Rust toolchain with the components Schyr CI needs."
+
+inputs:
+  toolchain:
+    description: "Toolchain channel"
+    required: false
+    default: "stable"
+  components:
+    description: "Comma-separated rustup components"
+    required: false
+    default: "rustfmt,clippy"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: ${{ inputs.toolchain }}
+        components: ${{ inputs.components }}

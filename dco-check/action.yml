@@ -1,0 +1,44 @@
+name: "DCO check"
+description: "Fail if any commit in the PR lacks a Signed-off-by trailer. Caller must checkout with fetch-depth: 0."
+
+inputs:
+  base-sha:
+    description: "Base SHA (defaults to the PR base)"
+    required: false
+    default: ""
+  head-sha:
+    description: "Head SHA (defaults to the PR head)"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Check Signed-off-by
+      shell: bash
+      env:
+        BASE: ${{ inputs.base-sha }}
+        HEAD: ${{ inputs.head-sha }}
+        GH_EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+        GH_EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+      run: |
+        set -euo pipefail
+        base="${BASE:-$GH_EVENT_BASE}"
+        head="${HEAD:-$GH_EVENT_HEAD}"
+        if [ -z "$base" ] || [ -z "$head" ]; then
+          echo "::error::DCO check needs a PR base and head SHA, or run it on pull_request events."
+          exit 1
+        fi
+        missing=0
+        while IFS= read -r sha; do
+          msg=$(git log -1 --format=%B "$sha")
+          if ! printf '%s' "$msg" | grep -qiE '^Signed-off-by: .+ <.+>$'; then
+            echo "::error::Commit $sha is missing a Signed-off-by line"
+            missing=1
+          fi
+        done < <(git rev-list --no-merges "${base}..${head}")
+        if [ "$missing" -ne 0 ]; then
+          echo "Add a Signed-off-by trailer to every commit (git commit -s)."
+          exit 1
+        fi
+        echo "All commits are signed off."
